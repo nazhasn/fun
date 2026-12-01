@@ -1,6 +1,6 @@
 # =====================================================================
 # Marketing AI Arena - Executive Dashboard (Streamlit app)
-# Dark executive theme | bold neon accents | 3D visuals | AI simulator
+# Dark executive theme | bold accents | clean 2D charts | AI simulator
 # =====================================================================
 
 # ---- PART 1: Import the toolkits ------------------------------------
@@ -21,7 +21,11 @@ st.set_page_config(
     layout="wide",
 )
 
-# Bold neon palette used by the cards and charts
+# Design rules used here (from dashboard design guidance):
+#  - softened dark background and off-white text (no pure black / white)
+#  - KPIs first, then key takeaways, then supporting charts
+#  - one bold highlight color for the winner, muted tones for the rest
+#  - ranked bars for category comparisons, heatmaps for two dimensions
 CYAN = "#22d3ee"
 PINK = "#f472b6"
 VIOLET = "#a78bfa"
@@ -29,34 +33,31 @@ LIME = "#a3e635"
 AMBER = "#fbbf24"
 ORANGE = "#fb923c"
 BLUE = "#60a5fa"
-EMERALD = "#34d399"
-INDIGO = "#6366f1"
-PALETTE = [CYAN, PINK, VIOLET, LIME, AMBER, ORANGE, BLUE, EMERALD]
+SLATE = "#475569"     # muted color for the non-highlighted bars
+PALETTE = [CYAN, PINK, VIOLET, LIME, AMBER, ORANGE, BLUE, "#34d399"]
 
-TEXT = "#e2e8f0"        # main light text
-MUTED = "#94a3b8"       # secondary text
-GRID = "rgba(148,163,184,0.16)"
+TEXT = "#e5e7eb"      # softened white
+MUTED = "#94a3b8"
+GRID = "rgba(148,163,184,0.14)"
 
-# Vivid continuous color scale for heatmaps and 3D bars
-HEAT = [[0.0, "#312e81"], [0.35, "#7c3aed"], [0.7, "#ec4899"], [1.0, AMBER]]
+# Heatmap scale: deep indigo -> violet -> pink -> orange
+HEAT = [[0.0, "#1e1b4b"], [0.35, "#6d28d9"], [0.7, "#db2777"], [1.0, "#f97316"]]
 
 st.markdown("""
 <style>
-/* ---------- page background ---------- */
 .stApp {
   background:
-    radial-gradient(1200px 600px at 8% -10%, rgba(99,102,241,0.28), transparent 60%),
-    radial-gradient(900px 500px at 100% 0%, rgba(236,72,153,0.20), transparent 55%),
-    radial-gradient(900px 600px at 50% 120%, rgba(34,211,238,0.14), transparent 60%),
-    #070b17;
+    radial-gradient(1100px 520px at 5% -8%, rgba(99,102,241,0.22), transparent 60%),
+    radial-gradient(900px 480px at 100% 0%, rgba(236,72,153,0.14), transparent 55%),
+    #0a101e;
 }
 header[data-testid="stHeader"] {background: transparent;}
 .block-container {padding-top: 1.4rem; padding-bottom: 2.5rem; max-width: 1450px;}
 
 /* ---------- sidebar ---------- */
 [data-testid="stSidebar"] {
-  background: linear-gradient(180deg, #0b1226 0%, #1b1446 100%);
-  border-right: 1px solid rgba(167,139,250,0.25);
+  background: linear-gradient(180deg, #0c1428 0%, #181442 100%);
+  border-right: 1px solid rgba(167,139,250,0.22);
 }
 [data-testid="stSidebar"] h1 {
   background: linear-gradient(90deg, #22d3ee, #a78bfa, #f472b6);
@@ -67,99 +68,79 @@ header[data-testid="stHeader"] {background: transparent;}
 
 /* ---------- banner ---------- */
 .banner {
-  position: relative; overflow: hidden;
-  background: linear-gradient(120deg, rgba(30,27,75,0.95), rgba(15,23,42,0.95));
-  border: 1px solid rgba(167,139,250,0.35);
-  border-radius: 20px; padding: 26px 32px; margin-bottom: 22px;
-  box-shadow: 0 18px 50px rgba(79,70,229,0.28), inset 0 1px 0 rgba(255,255,255,0.08);
+  background: linear-gradient(120deg, rgba(30,27,75,0.92), rgba(15,23,42,0.92));
+  border: 1px solid rgba(167,139,250,0.30);
+  border-radius: 18px; padding: 24px 30px; margin-bottom: 20px;
+  box-shadow: 0 14px 40px rgba(79,70,229,0.22);
 }
-.banner::before {
-  content: ""; position: absolute; inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(34,211,238,0.10), transparent);
-  transform: translateX(-100%); animation: sweep 6s ease-in-out infinite;
-}
-@keyframes sweep {to {transform: translateX(100%);}}
 .banner h1 {
-  margin: 0; padding: 0; font-size: 2.1rem; font-weight: 800; letter-spacing: -0.02em;
-  background: linear-gradient(90deg, #22d3ee 0%, #a78bfa 45%, #f472b6 100%);
+  margin: 0; padding: 0; font-size: 2rem; font-weight: 800; letter-spacing: -0.02em;
+  background: linear-gradient(90deg, #22d3ee 0%, #a78bfa 50%, #f472b6 100%);
   -webkit-background-clip: text; background-clip: text;
   -webkit-text-fill-color: transparent;
 }
-.banner p {color: #cbd5e1 !important; margin: 8px 0 0 0; font-size: 1.02rem;}
+.banner p {color: #cbd5e1 !important; margin: 8px 0 0 0; font-size: 1rem;}
 
-/* ---------- 3D KPI cards ---------- */
-.kpi-wrap {perspective: 900px;}
+/* ---------- KPI cards ---------- */
 .kpi {
-  position: relative; border-radius: 18px; padding: 18px 20px; min-height: 118px;
-  background: linear-gradient(145deg, rgba(30,41,59,0.95), rgba(15,23,42,0.95));
-  border: 1px solid rgba(255,255,255,0.08);
-  box-shadow: 0 2px 0 rgba(255,255,255,0.05) inset,
-              0 12px 28px rgba(0,0,0,0.55),
-              0 24px 50px -12px var(--glow);
-  transform-style: preserve-3d;
-  transition: transform .35s ease, box-shadow .35s ease;
+  position: relative; border-radius: 16px; padding: 18px 20px; min-height: 118px;
+  background: linear-gradient(150deg, rgba(30,41,59,0.92), rgba(15,23,42,0.92));
+  border: 1px solid rgba(255,255,255,0.07);
+  box-shadow: 0 10px 26px rgba(0,0,0,0.40), 0 18px 40px -16px var(--glow);
+  transition: transform .25s ease, box-shadow .25s ease;
 }
 .kpi::before {
-  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px;
-  border-radius: 18px 18px 0 0; background: var(--accent);
-  box-shadow: 0 0 18px var(--accent);
+  content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px;
+  border-radius: 16px 16px 0 0; background: var(--accent);
 }
-.kpi:hover {
-  transform: rotateX(8deg) rotateY(-8deg) translateY(-8px) translateZ(20px);
-  box-shadow: 0 2px 0 rgba(255,255,255,0.07) inset,
-              0 24px 40px rgba(0,0,0,0.6),
-              0 34px 70px -10px var(--glow);
-}
-.kpi-label {color: #94a3b8 !important; font-size: 0.78rem; font-weight: 700;
+.kpi:hover {transform: translateY(-5px);
+  box-shadow: 0 14px 30px rgba(0,0,0,0.5), 0 26px 50px -14px var(--glow);}
+.kpi-label {color: #94a3b8 !important; font-size: 0.76rem; font-weight: 700;
   letter-spacing: 0.09em; text-transform: uppercase;}
-.kpi-value {color: var(--accent) !important; font-size: 2.05rem; font-weight: 800;
-  margin-top: 6px; line-height: 1.1; text-shadow: 0 0 22px var(--glow);}
+.kpi-value {color: var(--accent) !important; font-size: 2rem; font-weight: 800;
+  margin-top: 6px; line-height: 1.1;}
 .kpi-sub {color: #64748b !important; font-size: 0.78rem; margin-top: 6px;}
 
 /* ---------- section headings ---------- */
-.sec {display: flex; align-items: center; gap: 12px; margin: 26px 0 10px 0;}
-.sec-bar {width: 6px; height: 28px; border-radius: 4px;
-  background: var(--accent); box-shadow: 0 0 14px var(--accent);}
-.sec-title {font-size: 1.35rem; font-weight: 800; color: var(--accent);
+.sec {display: flex; align-items: center; gap: 12px; margin: 28px 0 4px 0;}
+.sec-bar {width: 6px; height: 26px; border-radius: 4px; background: var(--accent);}
+.sec-title {font-size: 1.3rem; font-weight: 800; color: var(--accent);
   letter-spacing: -0.01em;}
+.sec-desc {color: #94a3b8; font-size: 0.9rem; margin: 0 0 12px 18px;}
 
-/* ---------- insight cards ---------- */
+/* ---------- takeaway cards ---------- */
 .insight {
-  border-radius: 16px; padding: 18px 20px;
-  background: linear-gradient(145deg, rgba(30,41,59,0.9), rgba(15,23,42,0.9));
-  border: 1px solid rgba(255,255,255,0.07); border-left: 6px solid var(--accent);
-  box-shadow: 0 14px 30px rgba(0,0,0,0.45), 0 0 30px -8px var(--glow);
-  transition: transform .3s ease;
+  border-radius: 14px; padding: 16px 20px;
+  background: linear-gradient(150deg, rgba(30,41,59,0.85), rgba(15,23,42,0.85));
+  border: 1px solid rgba(255,255,255,0.06); border-left: 5px solid var(--accent);
+  box-shadow: 0 10px 24px rgba(0,0,0,0.35);
 }
-.insight:hover {transform: translateY(-5px);}
-.insight-k {color: #94a3b8; font-size: 0.78rem; font-weight: 700;
+.insight-k {color: #94a3b8; font-size: 0.76rem; font-weight: 700;
   letter-spacing: 0.08em; text-transform: uppercase;}
-.insight-v {color: var(--accent); font-size: 1.6rem; font-weight: 800; margin-top: 4px;}
+.insight-v {color: var(--accent); font-size: 1.5rem; font-weight: 800; margin-top: 4px;}
 .insight-s {color: #cbd5e1; font-size: 0.9rem; margin-top: 4px;}
 
 /* ---------- result badge ---------- */
-.badge {display: inline-block; padding: 10px 20px; border-radius: 999px;
-  font-weight: 800; letter-spacing: 0.04em; color: #0b1020;
-  background: var(--accent); box-shadow: 0 0 28px var(--glow);}
+.badge {display: inline-block; padding: 9px 20px; border-radius: 999px;
+  font-weight: 800; letter-spacing: 0.05em; color: #0a101e;
+  background: var(--accent); box-shadow: 0 0 22px var(--glow);}
 
-/* ---------- chart panels (glass cards) ---------- */
+/* ---------- chart panels ---------- */
 div[data-testid="stPlotlyChart"] {
-  background: linear-gradient(160deg, rgba(30,41,59,0.55), rgba(15,23,42,0.55));
-  border: 1px solid rgba(148,163,184,0.18);
-  border-radius: 18px; padding: 8px;
-  box-shadow: 0 16px 40px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.05);
+  background: linear-gradient(160deg, rgba(30,41,59,0.50), rgba(15,23,42,0.50));
+  border: 1px solid rgba(148,163,184,0.16);
+  border-radius: 16px; padding: 8px;
+  box-shadow: 0 12px 32px rgba(0,0,0,0.35);
 }
 
-/* ---------- tabs ---------- */
+/* ---------- tabs and buttons ---------- */
 button[data-baseweb="tab"] {font-weight: 700; font-size: 1rem;}
 button[data-baseweb="tab"][aria-selected="true"] {color: #22d3ee !important;}
 div[data-baseweb="tab-highlight"] {background-color: #22d3ee !important; height: 3px;}
-
-/* ---------- buttons ---------- */
 .stDownloadButton button {
   background: linear-gradient(90deg, #6366f1, #ec4899); color: white; border: 0;
   border-radius: 12px; font-weight: 700; padding: 0.55rem 1.2rem;
-  box-shadow: 0 10px 26px rgba(236,72,153,0.35);
+  box-shadow: 0 8px 22px rgba(236,72,153,0.30);
 }
 .stDownloadButton button:hover {filter: brightness(1.12); color: white;}
 hr {border-color: rgba(148,163,184,0.2) !important;}
@@ -174,52 +155,45 @@ def banner(title, subtitle):
         unsafe_allow_html=True)
 
 
-def section(title, color=CYAN):
-    # Colored heading with a glowing bar
-    st.markdown(
-        f'<div class="sec" style="--accent:{color};">'
-        f'<div class="sec-bar"></div><div class="sec-title">{title}</div></div>',
-        unsafe_allow_html=True)
+def section(title, color=CYAN, desc=""):
+    # Colored heading with a one-line description for context
+    html = (f'<div class="sec" style="--accent:{color};">'
+            f'<div class="sec-bar"></div><div class="sec-title">{title}</div>'
+            f'</div>')
+    if desc:
+        html += f'<div class="sec-desc">{desc}</div>'
+    st.markdown(html, unsafe_allow_html=True)
 
 
 def kpi_card(column, label, value, color, sub=""):
-    # A 3D glass card that tilts on hover
     column.markdown(
-        f'<div class="kpi-wrap"><div class="kpi" '
-        f'style="--accent:{color}; --glow:{color}66;">'
+        f'<div class="kpi" style="--accent:{color}; --glow:{color}55;">'
         f'<div class="kpi-label">{label}</div>'
         f'<div class="kpi-value">{value}</div>'
-        f'<div class="kpi-sub">{sub}</div></div></div>',
+        f'<div class="kpi-sub">{sub}</div></div>',
         unsafe_allow_html=True)
 
 
 def insight_card(column, label, value, text, color):
     column.markdown(
-        f'<div class="insight" style="--accent:{color}; --glow:{color}55;">'
+        f'<div class="insight" style="--accent:{color};">'
         f'<div class="insight-k">{label}</div>'
         f'<div class="insight-v">{value}</div>'
         f'<div class="insight-s">{text}</div></div>',
         unsafe_allow_html=True)
 
 
-def highlight_best(values, best_color=CYAN, other_color=INDIGO):
-    # Best value = bright neon, all other values = deep indigo
-    values = list(values)
-    best = max(values)
-    return [best_color if v == best else other_color for v in values]
-
-
 def tidy(fig, accent=CYAN, percent=False, legend=False, height=380):
-    # Same dark, glowing look for every chart
+    # Same dark, clean look for every chart
     fig.update_layout(
         showlegend=legend,
         height=height,
-        margin=dict(l=16, r=16, t=64, b=16),
+        margin=dict(l=16, r=24, t=64, b=16),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         colorway=PALETTE,
         font=dict(color=TEXT, size=13),
-        title=dict(font=dict(color=accent, size=19), x=0.02, xanchor="left"),
+        title=dict(font=dict(color=accent, size=18), x=0.02, xanchor="left"),
         legend=dict(font=dict(color=TEXT), bgcolor="rgba(0,0,0,0)"),
         hoverlabel=dict(bgcolor="#0f172a", font=dict(color="#ffffff"),
                         bordercolor=accent),
@@ -233,83 +207,23 @@ def tidy(fig, accent=CYAN, percent=False, legend=False, height=380):
     return fig
 
 
-def style_scene(fig, x_title="", y_title="", z_title="", z_percent=False,
-                accent=CYAN, height=520):
-    # Dark 3D stage for 3D charts
-    axis = dict(backgroundcolor="rgba(15,23,42,0.55)", gridcolor=GRID,
-                zerolinecolor=GRID, color=MUTED, showspikes=False)
-    fig.update_layout(
-        height=height,
-        margin=dict(l=0, r=0, t=64, b=0),
-        paper_bgcolor="rgba(0,0,0,0)",
-        font=dict(color=TEXT, size=12),
-        title=dict(font=dict(color=accent, size=19), x=0.02, xanchor="left"),
-        legend=dict(font=dict(color=TEXT), bgcolor="rgba(0,0,0,0)"),
-        hoverlabel=dict(bgcolor="#0f172a", font=dict(color="#ffffff")),
-        scene=dict(
-            xaxis=dict(axis, title=dict(text=x_title, font=dict(color=CYAN))),
-            yaxis=dict(axis, title=dict(text=y_title, font=dict(color=PINK))),
-            zaxis=dict(axis, title=dict(text=z_title, font=dict(color=AMBER)),
-                       tickformat=".0%" if z_percent else None),
-            camera=dict(eye=dict(x=1.6, y=-1.7, z=1.0)),
-        ),
-    )
-    return fig
-
-
-def bars_3d(pivot, title, accent=PINK):
-    # Real 3D bar chart (one box per cell) built from Mesh3d cubes.
-    # Rows -> y axis, columns -> x axis, cell value -> bar height.
-    pivot = pivot.fillna(0)
-    w = 0.34
-    vx, vy, vz, vi, fi, fj, fk, heights = [], [], [], [], [], [], [], []
-    labels_x, labels_y, labels_z, labels_t = [], [], [], []
-    faces = [(0, 1, 2), (0, 2, 3), (4, 5, 6), (4, 6, 7), (0, 1, 5), (0, 5, 4),
-             (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7)]
-    n = 0
-    for i, row_name in enumerate(pivot.index):
-        for j, col_name in enumerate(pivot.columns):
-            h = float(pivot.loc[row_name, col_name])
-            x0, x1, y0, y1 = j - w, j + w, i - w, i + w
-            vx += [x0, x1, x1, x0, x0, x1, x1, x0]
-            vy += [y0, y0, y1, y1, y0, y0, y1, y1]
-            vz += [0, 0, 0, 0, h, h, h, h]
-            vi += [h] * 8
-            for a, b, c in faces:
-                fi.append(n + a)
-                fj.append(n + b)
-                fk.append(n + c)
-            n += 8
-            heights.append(h)
-            labels_x.append(j)
-            labels_y.append(i)
-            labels_z.append(h)
-            labels_t.append(f"{h:.1%}")
-
-    top = max(heights) if heights else 1
-    fig = go.Figure()
-    fig.add_trace(go.Mesh3d(
-        x=vx, y=vy, z=vz, i=fi, j=fj, k=fk, intensity=vi,
-        colorscale=HEAT, cmin=0, cmax=top, flatshading=True,
-        lighting=dict(ambient=0.55, diffuse=0.9, specular=0.35, roughness=0.5),
-        lightposition=dict(x=100, y=-200, z=300),
-        colorbar=dict(title=dict(text="Rate", font=dict(color=MUTED)),
-                      tickformat=".0%", tickfont=dict(color=MUTED),
-                      thickness=14, len=0.6),
-        hoverinfo="skip", name="",
-    ))
-    fig.add_trace(go.Scatter3d(
-        x=labels_x, y=labels_y, z=[z + top * 0.07 for z in labels_z],
-        mode="text", text=labels_t, textfont=dict(color="#ffffff", size=11),
-        hoverinfo="skip", showlegend=False))
-    style_scene(fig, "", "", "Conversion rate", z_percent=True, accent=accent)
-    fig.update_layout(title_text=title, showlegend=False)
-    fig.update_layout(scene=dict(
-        xaxis=dict(tickmode="array", tickvals=list(range(len(pivot.columns))),
-                   ticktext=[str(c) for c in pivot.columns]),
-        yaxis=dict(tickmode="array", tickvals=list(range(len(pivot.index))),
-                   ticktext=[str(r) for r in pivot.index]),
-        aspectmode="manual", aspectratio=dict(x=1.5, y=1.2, z=0.8)))
+def ranked_bar(df, category, value, title, accent, fmt, label):
+    # Horizontal bars sorted best-to-worst. The best bar is bold,
+    # the rest are muted so the winner is obvious at a glance.
+    d = df.sort_values(value, ascending=True)
+    best = d[value].max()
+    colors = [accent if v == best else SLATE for v in d[value]]
+    fig = go.Figure(go.Bar(
+        x=d[value], y=d[category], orientation="h",
+        marker=dict(color=colors, line=dict(width=0)),
+        text=d[value], texttemplate="%{text:" + fmt + "}",
+        textposition="outside", cliponaxis=False,
+        textfont=dict(color=accent, size=14),
+        hovertemplate="%{y}<br>" + label + ": %{x:" + fmt + "}<extra></extra>"))
+    fig.update_layout(title_text=title, bargap=0.38)
+    fig.update_xaxes(showgrid=True, tickformat=fmt if "%" in fmt else None,
+                     range=[0, best * 1.22])
+    fig.update_yaxes(showgrid=False)
     return fig
 
 
@@ -402,7 +316,7 @@ if page == "Executive Overview":
                    "Adjust the sidebar filters.")
         st.stop()
 
-    # KPI numbers
+    # ---- numbers used on this page ----
     total_records = len(filtered)
     conversions = int(filtered["conversion"].sum())
     conv_rate = filtered["conversion"].mean()
@@ -411,6 +325,24 @@ if page == "Executive Overview":
     cost_per_conversion = (budget_total / conversions
                            if conversions else None)
 
+    channel_summary = filtered.groupby("channel", as_index=False).agg(
+        records=("conversion", "size"),
+        conversions=("conversion", "sum"),
+        revenue=("revenue", "sum"),
+    )
+    channel_summary["conversion_rate"] = (
+        channel_summary["conversions"] / channel_summary["records"])
+    campaign_summary = filtered.groupby("campaign_type", as_index=False).agg(
+        revenue=("revenue", "sum"),
+        conversions=("conversion", "sum"),
+        records=("conversion", "size"),
+    )
+    region_summary = filtered.groupby("region", as_index=False).agg(
+        conversion_rate=("conversion", "mean"),
+        revenue=("revenue", "sum"),
+    )
+
+    # ---- 1. KPI row ----
     k1, k2, k3, k4, k5 = st.columns(5)
     kpi_card(k1, "Audience", f"{total_records:,}", CYAN, "Total records")
     kpi_card(k2, "Conversions", f"{conversions:,}", LIME, "Customers won")
@@ -424,121 +356,14 @@ if page == "Executive Overview":
     st.caption("*Total budget divided by total conversions in the current "
                "selection.")
 
-    # Row 1 of charts: channel (left) and campaign (right)
-    section("Channel and Campaign Performance", CYAN)
-    left, right = st.columns([1.15, 1])
-    with left:
-        channel_summary = filtered.groupby("channel", as_index=False).agg(
-            records=("conversion", "size"),
-            conversions=("conversion", "sum"),
-            revenue=("revenue", "sum"),
-            budget=("budget", "sum"),
-        )
-        channel_summary["conversion_rate"] = (
-            channel_summary["conversions"] / channel_summary["records"])
-        fig = px.bar(channel_summary, x="channel", y="conversion_rate",
-                     title="Conversion Rate by Channel",
-                     labels={"conversion_rate": "Conversion rate",
-                             "channel": "Channel"},
-                     text_auto=".1%")
-        fig.update_traces(
-            marker_color=highlight_best(channel_summary["conversion_rate"],
-                                        CYAN, INDIGO),
-            marker_line_width=0, textposition="outside", cliponaxis=False,
-            textfont=dict(color=CYAN, size=14))
-        fig.update_layout(bargap=0.35)
-        st.plotly_chart(tidy(fig, CYAN, percent=True), width="stretch")
-    with right:
-        campaign_summary = filtered.groupby(
-            "campaign_type", as_index=False).agg(
-            revenue=("revenue", "sum"),
-            conversions=("conversion", "sum"),
-            records=("conversion", "size"),
-        )
-        fig = px.bar(campaign_summary, x="campaign_type", y="revenue",
-                     title="Revenue by Campaign",
-                     labels={"revenue": "Revenue",
-                             "campaign_type": "Campaign type"},
-                     text_auto=".2s")
-        fig.update_traces(
-            marker_color=highlight_best(campaign_summary["revenue"],
-                                        AMBER, "#9333ea"),
-            marker_line_width=0, textposition="outside", cliponaxis=False,
-            textfont=dict(color=AMBER, size=14))
-        fig.update_layout(bargap=0.35)
-        st.plotly_chart(tidy(fig, AMBER), width="stretch")
-
-    # Row 2: 3D landscape (left) and device donut (right)
-    section("Conversion Landscape", PINK)
-    big, small = st.columns([1.5, 1])
-    with big:
-        land = filtered.pivot_table(
-            index="region", columns="channel", values="conversion",
-            aggfunc="mean", observed=False)
-        st.plotly_chart(
-            bars_3d(land, "3D Conversion Landscape: Region x Channel", PINK),
-            width="stretch")
-    with small:
-        device_summary = filtered.groupby("device", as_index=False).agg(
-            conversions=("conversion", "sum"),
-            records=("conversion", "size"),
-        )
-        fig = px.pie(device_summary, names="device", values="records",
-                     hole=0.62, title="Audience Mix by Device",
-                     color_discrete_sequence=[CYAN, PINK, AMBER, LIME])
-        fig.update_traces(
-            textinfo="percent+label", textfont=dict(size=14, color="#0b1020"),
-            marker=dict(line=dict(color="#0b1020", width=4)),
-            pull=[0.06 if v == device_summary["records"].max() else 0
-                  for v in device_summary["records"]])
-        fig.add_annotation(
-            text=f"<b>{total_records:,}</b><br>records", showarrow=False,
-            font=dict(size=20, color=TEXT))
-        st.plotly_chart(tidy(fig, VIOLET, legend=True, height=520),
-                        width="stretch")
-
-    # Row 3: region
-    section("Regional Performance", LIME)
-    region_summary = filtered.groupby("region", as_index=False).agg(
-        conversion_rate=("conversion", "mean"),
-        revenue=("revenue", "sum"),
-    )
-    r1, r2 = st.columns(2)
-    with r1:
-        fig = px.bar(region_summary, x="region", y="conversion_rate",
-                     title="Conversion Rate by Region",
-                     labels={"conversion_rate": "Conversion rate",
-                             "region": "Region"},
-                     text_auto=".1%")
-        fig.update_traces(
-            marker_color=highlight_best(region_summary["conversion_rate"],
-                                        LIME, "#0d9488"),
-            marker_line_width=0, textposition="outside", cliponaxis=False,
-            textfont=dict(color=LIME, size=14))
-        fig.update_layout(bargap=0.35)
-        st.plotly_chart(tidy(fig, LIME, percent=True), width="stretch")
-    with r2:
-        rev_region = region_summary.sort_values("revenue")
-        fig = px.bar(rev_region, x="revenue", y="region", orientation="h",
-                     title="Revenue by Region",
-                     labels={"revenue": "Revenue", "region": "Region"},
-                     text_auto=".2s")
-        fig.update_traces(
-            marker_color=highlight_best(rev_region["revenue"], ORANGE,
-                                        "#be185d"),
-            marker_line_width=0, textposition="outside", cliponaxis=False,
-            textfont=dict(color=ORANGE, size=14))
-        fig.update_layout(bargap=0.35)
-        st.plotly_chart(tidy(fig, ORANGE), width="stretch")
-
-    # Plain-language summary
-    section("Executive Snapshot", AMBER)
+    # ---- 2. Key takeaways ----
     top_channel_row = channel_summary.sort_values(
         "conversion_rate", ascending=False).iloc[0]
     top_campaign_row = campaign_summary.sort_values(
         "revenue", ascending=False).iloc[0]
     top_region_row = region_summary.sort_values(
         "conversion_rate", ascending=False).iloc[0]
+    section("Key Takeaways", AMBER, "The leaders in the current selection.")
     i1, i2, i3 = st.columns(3)
     insight_card(i1, "Top converting channel", top_channel_row["channel"],
                  f"{top_channel_row['conversion_rate']:.1%} conversion rate",
@@ -549,7 +374,71 @@ if page == "Executive Overview":
     insight_card(i3, "Top converting region", top_region_row["region"],
                  f"{top_region_row['conversion_rate']:.1%} conversion rate",
                  LIME)
-    st.markdown("")
+
+    # ---- 3. Channel and campaign ----
+    section("Channel and Campaign Performance", CYAN,
+            "Bars are ranked best to worst; the leader is highlighted.")
+    left, right = st.columns(2)
+    with left:
+        fig = ranked_bar(channel_summary, "channel", "conversion_rate",
+                         "Conversion Rate by Channel", CYAN, ".1%",
+                         "Conversion rate")
+        st.plotly_chart(tidy(fig, CYAN), width="stretch")
+    with right:
+        fig = ranked_bar(campaign_summary, "campaign_type", "revenue",
+                         "Revenue by Campaign", AMBER, "$.3s", "Revenue")
+        st.plotly_chart(tidy(fig, AMBER), width="stretch")
+
+    # ---- 4. Region x channel heatmap and device mix ----
+    section("Where Conversion Is Strongest", PINK,
+            "Brighter cells convert better; the donut shows who the "
+            "audience is.")
+    big, small = st.columns([1.5, 1])
+    with big:
+        grid = filtered.pivot_table(
+            index="region", columns="channel", values="conversion",
+            aggfunc="mean", observed=False)
+        fig = px.imshow(grid, text_auto=".1%", aspect="auto",
+                        color_continuous_scale=HEAT,
+                        title="Conversion Rate: Region x Channel")
+        fig.update_traces(textfont=dict(color="#ffffff", size=14),
+                          xgap=3, ygap=3)
+        fig.update_coloraxes(colorbar=dict(
+            tickformat=".0%", tickfont=dict(color=MUTED), thickness=12))
+        fig.update_xaxes(side="bottom", showgrid=False)
+        fig.update_yaxes(showgrid=False)
+        st.plotly_chart(tidy(fig, PINK, height=420), width="stretch")
+    with small:
+        device_summary = filtered.groupby("device", as_index=False).agg(
+            conversions=("conversion", "sum"),
+            records=("conversion", "size"),
+        )
+        fig = px.pie(device_summary, names="device", values="records",
+                     hole=0.62, title="Audience Mix by Device",
+                     color_discrete_sequence=[CYAN, PINK, AMBER, LIME])
+        fig.update_traces(
+            textinfo="percent+label", textfont=dict(size=14, color="#0a101e"),
+            marker=dict(line=dict(color="#0a101e", width=4)))
+        fig.add_annotation(
+            text=f"<b>{total_records:,}</b><br>records", showarrow=False,
+            font=dict(size=20, color=TEXT))
+        st.plotly_chart(tidy(fig, VIOLET, legend=True, height=420),
+                        width="stretch")
+
+    # ---- 5. Regions ----
+    section("Regional Performance", LIME,
+            "Conversion efficiency next to revenue contribution.")
+    r1, r2 = st.columns(2)
+    with r1:
+        fig = ranked_bar(region_summary, "region", "conversion_rate",
+                         "Conversion Rate by Region", LIME, ".1%",
+                         "Conversion rate")
+        st.plotly_chart(tidy(fig, LIME), width="stretch")
+    with r2:
+        fig = ranked_bar(region_summary, "region", "revenue",
+                         "Revenue by Region", ORANGE, "$.3s", "Revenue")
+        st.plotly_chart(tidy(fig, ORANGE), width="stretch")
+
     st.download_button("Download filtered data",
                        filtered.to_csv(index=False).encode("utf-8"),
                        "marketing_filtered.csv", "text/csv")
@@ -568,6 +457,9 @@ elif page == "Performance Analytics":
         ["Segment Comparisons", "Budget & Discount", "Data Explorer"])
 
     with tab1:
+        section("Channels and Age Groups", CYAN,
+                "Bubble size shows revenue; position shows scale and "
+                "conversion rate.")
         a, b = st.columns(2)
         with a:
             group = filtered.groupby("channel", as_index=False).agg(
@@ -578,14 +470,14 @@ elif page == "Performance Analytics":
             group["conversion_rate"] = group["conversions"] / group["records"]
             fig = px.scatter(group, x="records", y="conversion_rate",
                              size="revenue", color="channel",
-                             hover_name="channel", size_max=60,
+                             hover_name="channel", size_max=55,
                              color_discrete_sequence=PALETTE,
                              title="Channel: Scale vs Conversion Rate",
                              labels={"records": "Number of records",
                                      "conversion_rate": "Conversion rate",
                                      "revenue": "Revenue"})
             fig.update_traces(marker=dict(
-                line=dict(color="rgba(255,255,255,0.7)", width=2),
+                line=dict(color="rgba(255,255,255,0.6)", width=2),
                 opacity=0.9))
             st.plotly_chart(tidy(fig, CYAN, percent=True, legend=True,
                                  height=420), width="stretch")
@@ -598,86 +490,116 @@ elif page == "Performance Analytics":
                                     as_index=False)
                            .agg(conversion_rate=("conversion", "mean"),
                                 records=("conversion", "size")))
-            fig = px.bar(age_summary, x="age_group", y="conversion_rate",
-                         title="Conversion Rate by Age Group",
-                         labels={"age_group": "Age group",
-                                 "conversion_rate": "Conversion rate"},
-                         text_auto=".1%")
-            fig.update_traces(
-                marker_color=highlight_best(age_summary["conversion_rate"],
-                                            PINK, "#7c3aed"),
-                marker_line_width=0, textposition="outside",
-                cliponaxis=False, textfont=dict(color=PINK, size=14))
-            fig.update_layout(bargap=0.35)
+            best = age_summary["conversion_rate"].max()
+            fig = go.Figure(go.Bar(
+                x=age_summary["age_group"].astype(str),
+                y=age_summary["conversion_rate"],
+                marker=dict(color=[PINK if v == best else SLATE
+                                   for v in age_summary["conversion_rate"]]),
+                text=age_summary["conversion_rate"],
+                texttemplate="%{text:.1%}", textposition="outside",
+                cliponaxis=False, textfont=dict(color=PINK, size=14),
+                hovertemplate="%{x}<br>Conversion rate: %{y:.1%}"
+                              "<extra></extra>"))
+            fig.update_layout(title_text="Conversion Rate by Age Group",
+                              bargap=0.35,
+                              yaxis_range=[0, best * 1.2 if best else 1])
+            fig.update_xaxes(showgrid=False)
             st.plotly_chart(tidy(fig, PINK, percent=True, height=420),
                             width="stretch")
 
-        section("Campaign type x Channel", VIOLET)
+        section("Campaign type x Channel", VIOLET,
+                "Which campaign and channel pairings convert best.")
         pivot = filtered.pivot_table(
             index="campaign_type", columns="channel", values="conversion",
             aggfunc="mean", observed=False)
-        c1, c2 = st.columns(2)
-        with c1:
-            fig = px.imshow(pivot, text_auto=".1%", aspect="auto",
-                            color_continuous_scale=HEAT,
-                            title="Conversion-rate matrix")
-            fig.update_traces(textfont=dict(color="#ffffff", size=13))
-            fig.update_coloraxes(colorbar=dict(
-                tickformat=".0%", tickfont=dict(color=MUTED), thickness=14))
-            st.plotly_chart(tidy(fig, VIOLET, height=520), width="stretch")
-        with c2:
-            st.plotly_chart(
-                bars_3d(pivot, "3D view: Campaign x Channel", VIOLET),
-                width="stretch")
+        fig = px.imshow(pivot, text_auto=".1%", aspect="auto",
+                        color_continuous_scale=HEAT,
+                        title="Conversion-rate matrix")
+        fig.update_traces(textfont=dict(color="#ffffff", size=14),
+                          xgap=3, ygap=3)
+        fig.update_coloraxes(colorbar=dict(
+            tickformat=".0%", tickfont=dict(color=MUTED), thickness=12))
+        fig.update_xaxes(showgrid=False)
+        fig.update_yaxes(showgrid=False)
+        st.plotly_chart(tidy(fig, VIOLET, height=440), width="stretch")
 
-        section("Where the Revenue Comes From", AMBER)
+        section("Where the Revenue Comes From", AMBER,
+                "Larger blocks contribute more revenue.")
         rev_mix = filtered.groupby(["campaign_type", "channel"],
                                    as_index=False)["revenue"].sum()
         rev_mix = rev_mix[rev_mix["revenue"] > 0]
         if not rev_mix.empty:
-            fig = px.sunburst(rev_mix, path=["campaign_type", "channel"],
-                              values="revenue",
-                              color_discrete_sequence=PALETTE,
-                              title="Revenue Mix: Campaign > Channel")
+            fig = px.treemap(rev_mix, path=["campaign_type", "channel"],
+                             values="revenue",
+                             color_discrete_sequence=PALETTE,
+                             title="Revenue Mix: Campaign > Channel")
             fig.update_traces(
-                marker=dict(line=dict(color="#0b1020", width=2)),
-                textfont=dict(size=14, color="#0b1020"))
-            st.plotly_chart(tidy(fig, AMBER, height=560), width="stretch")
+                marker=dict(line=dict(color="#0a101e", width=3)),
+                textfont=dict(size=15, color="#0a101e"),
+                texttemplate="<b>%{label}</b><br>%{value:$,.0f}")
+            st.plotly_chart(tidy(fig, AMBER, height=520), width="stretch")
 
     with tab2:
-        section("Budget, Discount and Revenue in 3D", CYAN)
-        sample = filtered.sample(min(len(filtered), 2500), random_state=1)
-        sample = sample.assign(
-            outcome=sample["conversion"].map(
-                {1: "Converted", 0: "Not converted"}))
-        fig = px.scatter_3d(
-            sample, x="budget", y="discount", z="revenue", color="outcome",
-            color_discrete_map={"Converted": CYAN, "Not converted": PINK},
-            opacity=0.85,
-            title="Budget x Discount x Revenue",
-            labels={"budget": "Budget", "discount": "Discount",
-                    "revenue": "Revenue", "outcome": "Outcome"})
-        fig.update_traces(marker=dict(size=3.5))
-        style_scene(fig, "Budget", "Discount", "Revenue", height=600)
-        fig.update_layout(showlegend=True)
-        st.plotly_chart(fig, width="stretch")
+        section("Budget and Discount", CYAN,
+                "How conversion changes as spend and discount change.")
+        a, b = st.columns(2)
+        with a:
+            bands = pd.qcut(filtered["budget"], 5, duplicates="drop")
+            labels = [f"${iv.left:,.0f} - ${iv.right:,.0f}"
+                      for iv in bands.cat.categories]
+            band_df = (filtered.assign(band=bands)
+                       .groupby("band", observed=False, as_index=False)
+                       .agg(conversion_rate=("conversion", "mean")))
+            band_df["band"] = labels
+            best = band_df["conversion_rate"].max()
+            fig = go.Figure(go.Bar(
+                x=band_df["band"], y=band_df["conversion_rate"],
+                marker=dict(color=[CYAN if v == best else SLATE
+                                   for v in band_df["conversion_rate"]]),
+                text=band_df["conversion_rate"], texttemplate="%{text:.1%}",
+                textposition="outside", cliponaxis=False,
+                textfont=dict(color=CYAN, size=14),
+                hovertemplate="Budget %{x}<br>Conversion rate: %{y:.1%}"
+                              "<extra></extra>"))
+            fig.update_layout(title_text="Conversion Rate by Budget Band",
+                              bargap=0.35,
+                              yaxis_range=[0, best * 1.2 if best else 1])
+            fig.update_xaxes(showgrid=False, title_text="Budget band")
+            st.plotly_chart(tidy(fig, CYAN, percent=True, height=400),
+                            width="stretch")
+        with b:
+            disc = filtered.groupby("discount", as_index=False).agg(
+                conversion_rate=("conversion", "mean"),
+                records=("conversion", "size"),
+            )
+            fig = px.line(disc, x="discount", y="conversion_rate",
+                          markers=True, title="Conversion Rate by Discount",
+                          labels={"discount": "Discount",
+                                  "conversion_rate": "Conversion rate"})
+            fig.update_traces(
+                line=dict(color=PINK, width=4, shape="spline"),
+                marker=dict(size=11, color=AMBER,
+                            line=dict(color="#0a101e", width=2)),
+                fill="tozeroy", fillcolor="rgba(244,114,182,0.16)")
+            st.plotly_chart(tidy(fig, PINK, percent=True, height=400),
+                            width="stretch")
 
-        section("Discount Effect", PINK)
-        disc = filtered.groupby("discount", as_index=False).agg(
-            conversion_rate=("conversion", "mean"),
-            records=("conversion", "size"),
-        )
-        fig = px.line(disc, x="discount", y="conversion_rate", markers=True,
-                      title="Conversion Rate by Discount",
-                      labels={"discount": "Discount",
-                              "conversion_rate": "Conversion rate"})
-        fig.update_traces(
-            line=dict(color=PINK, width=4, shape="spline"),
-            marker=dict(size=11, color=AMBER,
-                        line=dict(color="#0b1020", width=2)),
-            fill="tozeroy", fillcolor="rgba(244,114,182,0.16)")
-        st.plotly_chart(tidy(fig, PINK, percent=True, height=400),
-                        width="stretch")
+        section("Budget x Discount", VIOLET,
+                "Average conversion rate for each budget and discount "
+                "combination.")
+        fig = px.density_heatmap(
+            filtered, x="budget", y="discount", z="conversion",
+            histfunc="avg", nbinsx=12, nbinsy=10,
+            color_continuous_scale=HEAT,
+            title="Conversion Rate: Budget x Discount",
+            labels={"budget": "Budget", "discount": "Discount",
+                    "conversion": "Conversion rate"})
+        fig.update_coloraxes(colorbar=dict(
+            tickformat=".0%", tickfont=dict(color=MUTED), thickness=12))
+        fig.update_xaxes(showgrid=False)
+        fig.update_yaxes(showgrid=False)
+        st.plotly_chart(tidy(fig, VIOLET, height=460), width="stretch")
         st.caption("Charts describe associations in the data. They do not "
                    "prove that budget or discount caused the outcomes.")
 
@@ -694,7 +616,8 @@ else:
            "Enter a campaign and customer profile to estimate its "
            "conversion probability with the trained model.")
 
-    section("Build Your Scenario", CYAN)
+    section("Build Your Scenario", CYAN,
+            "Adjust the inputs; the estimate updates instantly.")
     col1, col2, col3 = st.columns(3)
     with col1:
         age = st.slider("Customer age", 18, 75, 35)
@@ -741,10 +664,11 @@ else:
         tone, tone_color, tone_text = "LOWER", "#fb7185", \
             "Lower estimated probability"
 
-    section("Model Estimate", PINK)
+    section("Model Estimate", PINK,
+            "The gauge shows your scenario; the curve shows how the "
+            "discount would change it.")
     m1, m2 = st.columns([1, 1.4])
     with m1:
-        # A speedometer-style gauge from 0% to 100%
         gauge = go.Figure(go.Indicator(
             mode="gauge+number",
             value=probability * 100,
@@ -786,7 +710,7 @@ else:
             x=sweep["discount"], y=sweep["probability"], mode="lines+markers",
             line=dict(color=CYAN, width=4, shape="spline"),
             marker=dict(size=9, color=PINK,
-                        line=dict(color="#0b1020", width=2)),
+                        line=dict(color="#0a101e", width=2)),
             fill="tozeroy", fillcolor="rgba(34,211,238,0.14)",
             name="Probability",
             hovertemplate="Discount %{x}%<br>Probability %{y:.1%}<extra></extra>"))
